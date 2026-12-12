@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trust Me</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Courier New', monospace; padding: 10px; }
+  .cabinet { width: 100%; max-width: 420px; height: 100vh; max-height: 800px; background: #1a1a1a; border: 12px solid #2a2a2a; border-radius: 20px; box-shadow: 0 0 40px #00ffff, inset 0 0 60px #000; position: relative; overflow: hidden; }
+  .cabinet::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 3px); pointer-events: none; z-index: 20; }
+  .screen { height: 100%; padding: 16px; display: flex; flex-direction: column; color: #00ffff; position: relative; z-index: 1; }
+  h1 { text-align: center; font-size: 28px; color: #ff00ff; text-shadow: 0 0 12px #ff00ff; letter-spacing: 4px; margin-bottom: 8px; }
+  .lobby, .game, .results { flex: 1; display: flex; flex-direction: column; }
+  input, button { font-family: 'Courier New', monospace; font-size: 16px; }
+  input { background: #111; border: 3px solid #00ffff; color: #00ffff; padding: 12px; margin: 8px 0; width: 100%; }
+  button { background: #111; border: 4px solid #ffff00; color: #ffff00; padding: 12px; cursor: pointer; margin: 6px 0; }
+  button:hover { background: #ffff00; color: #000; }
+  .fighter-bars { display: flex; height: 32px; margin: 10px 0; gap: 4px; }
+  .bar-wrap { flex: 1; background: #111; border: 3px solid #00ffff; position: relative; }
+  .bar-fill { height: 100%; transition: width 0.3s; }
+  #bar1 { background: linear-gradient(90deg, #00ffff, #0088aa); }
+  #bar2 { background: linear-gradient(270deg, #ff00ff, #aa0088); }
+  .question { text-align: center; font-size: 16px; color: #fff; margin: 10px 0; min-height: 40px; }
+  .answers { display: flex; flex-direction: column; gap: 6px; }
+  .answer { background: #111; border: 3px solid #00ffff; color: #00ffff; padding: 12px; text-align: left; }
+  .hidden { display: none !important; }
+  .status { text-align: center; color: #ffff00; margin: 8px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="cabinet">
+  <div class="screen">
+    <h1>TRUST ME</h1>
+
+    <!-- LOBBY -->
+    <div id="lobby" class="lobby">
+      <div class="status" id="lobby-status">ENTER OR CREATE A ROOM</div>
+      <input id="name-input" placeholder="YOUR NAME" maxlength="12">
+      <input id="room-input" placeholder="ROOM CODE (leave blank to create)" maxlength="4">
+      <button id="join-btn">JOIN / CREATE</button>
+      <div id="player-list" style="margin-top:12px; font-size:14px;"></div>
+    </div>
+
+    <!-- GAME -->
+    <div id="game" class="game hidden">
+      <div class="status" id="game-status">WAITING FOR TEAMS...</div>
+      <div class="fighter-bars">
+        <div class="bar-wrap"><div class="bar-fill" id="bar1" style="width:50%"></div></div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar2" style="width:50%"></div></div>
+      </div>
+      <div class="question" id="question"></div>
+      <div class="answers" id="answers"></div>
+    </div>
+
+    <div id="results" class="results hidden">
+      <div class="status" id="result-text"></div>
+      <button id="next-btn">NEXT</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// PASTE YOUR SUPABASE KEYS HERE
+const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+const SUPABASE_KEY = 'YOUR_ANON_KEY';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let room = null;
+let myId = null;
+let myName = '';
+let players = [];
+let myTeam = null;
+
+const questions = [
+  { q: "What is the capital of France?", opts: ["London", "Paris", "Berlin"], correct: 1 },
+  { q: "Which planet is closest to the Sun?", opts: ["Venus", "Mercury", "Mars"], correct: 1 },
+  { q: "How many continents are there?", opts: ["5", "6", "7"], correct: 2 },
+  { q: "What is the chemical symbol for water?", opts: ["H2O", "CO2", "O2"], correct: 0 },
+  { q: "Who wrote Hamlet?", opts: ["Dickens", "Shakespeare", "Austen"], correct: 1 }
+  // add more as needed
+];
+
+document.getElementById('join-btn').onclick = async () => {
+  myName = document.getElementById('name-input').value.trim() || 'Player';
+  const code = document.getElementById('room-input').value.trim().toUpperCase();
+  if (code) {
+    room = code;
+  } else {
+    room = Math.random().toString(36).substring(2, 6).toUpperCase();
+  }
+  myId = Math.random().toString(36).substring(2, 10);
+  await joinRoom();
+};
+
+async function joinRoom() {
+  const { data } = await supabase.from('rooms').select('*').eq('code', room).single();
+  if (!data) {
+    await supabase.from('rooms').insert({ code: room, players: [], state: {} });
+  }
+  // simple presence via polling for prototype
+  document.getElementById('lobby-status').textContent = 'ROOM: ' + room;
+  poll();
+}
+
+async function poll() {
+  const { data } = await supabase.from('rooms').select('*').eq('code', room).single();
+  if (data) {
+    players = data.players || [];
+    if (!players.find(p => p.id === myId)) {
+      players.push({ id: myId, name: myName });
+      await supabase.from('rooms').update({ players }).eq('code', room);
+    }
+    renderPlayers();
+    if (players.length >= 2 && players.length <= 4 && !myTeam) {
+      assignTeams();
+    }
+    if (data.state && data.state.question) {
+      showGame(data.state);
+    }
+  }
+  setTimeout(poll, 1500);
+}
+
+function renderPlayers() {
+  document.getElementById('player-list').innerHTML = players.map(p => p.name).join('<br>');
+}
+
+async function assignTeams() {
+  // random 2v2 when 4, or just split
+  const shuffled = [...players].sort(() => Math.random() - 0.5);
+  myTeam = shuffled.findIndex(p => p.id === myId) % 2;
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  document.getElementById('game-status').textContent = 'TEAM ' + (myTeam + 1);
+  startQuestion();
+}
+
+async function startQuestion() {
+  const q = questions[Math.floor(Math.random() * questions.length)];
+  const state = { question: q, bar1: 50, bar2: 50, answers: {} };
+  await supabase.from('rooms').update({ state }).eq('code', room);
+}
+
+function showGame(state) {
+  document.getElementById('question').textContent = state.question.q;
+  const answersEl = document.getElementById('answers');
+  answersEl.innerHTML = '';
+  state.question.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer';
+    btn.textContent = String.fromCharCode(65+i) + ') ' + opt;
+    btn.onclick = () => submitAnswer(i);
+    answersEl.appendChild(btn);
+  });
+  document.getElementById('bar1').style.width = (state.bar1 || 50) + '%';
+  document.getElementById('bar2').style.width = (state.bar2 || 50) + '%';
+}
+
+async function submitAnswer(choice) {
+  // simplified: just record and move bar a bit for demo
+  const { data } = await supabase.from('rooms').select('state').eq('code', room).single();
+  const state = data.state;
+  state.answers = state.answers || {};
+  state.answers[myId] = choice;
+  // crude bar move
+  if (choice === state.question.correct) {
+    if (myTeam === 0) state.bar1 = Math.min(100, (state.bar1||50) + 15);
+    else state.bar2 = Math.min(100, (state.bar2||50) + 15);
+  }
+  await supabase.from('rooms').update({ state }).eq('code', room);
+}
+
+document.getElementById('next-btn').onclick = startQuestion;
+</script>
+</body>
+</html>
