@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trust Me</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Courier New', Courier, monospace;
+    color: #00ffff;
+    overflow: hidden;
+  }
+  .cabinet {
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    max-height: 844px;
+    background: #0a0a0a;
+    border: 16px solid #1a1a1a;
+    border-radius: 28px;
+    box-shadow: 0 0 60px #00ffff, inset 0 0 80px #000;
+    position: relative;
+    overflow: hidden;
+  }
+  .cabinet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px);
+    pointer-events: none;
+    z-index: 50;
+  }
+  .screen {
+    height: 100%;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 1;
+  }
+  h1 {
+    text-align: center;
+    font-size: 42px;
+    color: #ff00ff;
+    text-shadow: 0 0 20px #ff00ff, 0 0 40px #ff00ff;
+    letter-spacing: 6px;
+    margin: 20px 0;
+  }
+  .subtitle {
+    text-align: center;
+    color: #ffff00;
+    font-size: 14px;
+    text-shadow: 0 0 8px #ffff00;
+    margin-bottom: 30px;
+  }
+  input, button {
+    font-family: 'Courier New', monospace;
+    font-size: 16px;
+  }
+  input {
+    background: #111;
+    border: 3px solid #00ffff;
+    color: #00ffff;
+    padding: 14px;
+    width: 100%;
+    margin: 8px 0;
+    text-align: center;
+  }
+  button {
+    background: #111;
+    border: 4px solid #ffff00;
+    color: #ffff00;
+    padding: 14px;
+    width: 100%;
+    margin: 8px 0;
+    cursor: pointer;
+    text-shadow: 0 0 6px #ffff00;
+  }
+  button:active { background: #ffff00; color: #000; }
+  .fighter-bars {
+    display: flex;
+    height: 42px;
+    margin: 12px 0;
+    gap: 8px;
+  }
+  .bar-wrap {
+    flex: 1;
+    background: #050505;
+    border: 3px solid #00ffff;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; transition: width 0.4s ease; }
+  #bar1 { background: linear-gradient(90deg, #00ffff, #00aaff); box-shadow: inset 0 0 15px #00ffff; }
+  #bar2 { background: linear-gradient(270deg, #ff00ff, #ff00aa); box-shadow: inset 0 0 15px #ff00ff; }
+  .bar-label {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: bold;
+    color: #000;
+    z-index: 2;
+  }
+  .you .bar-label { left: 8px; }
+  .them .bar-label { right: 8px; }
+  .timer {
+    text-align: center;
+    font-size: 28px;
+    color: #ff0000;
+    text-shadow: 0 0 10px #ff0000;
+    margin: 8px 0;
+  }
+  .question {
+    text-align: center;
+    font-size: 18px;
+    color: #fff;
+    text-shadow: 0 0 8px #00ffff;
+    margin: 12px 0;
+    min-height: 60px;
+    line-height: 1.4;
+  }
+  .suggestion {
+    background: #111;
+    border: 3px solid #00ffff;
+    padding: 12px;
+    text-align: center;
+    margin: 10px 0;
+  }
+  .suggestion .conf { color: #ff00ff; margin-top: 6px; font-size: 15px; }
+  .answers { display: flex; flex-direction: column; gap: 8px; }
+  .answer {
+    background: #111;
+    border: 4px solid #00ffff;
+    color: #00ffff;
+    padding: 16px;
+    text-align: left;
+    font-size: 16px;
+  }
+  .answer:active { background: #00ffff; color: #000; }
+  .hidden { display: none !important; }
+  .center { text-align: center; }
+  .status { color: #ffff00; text-align: center; margin: 10px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="cabinet">
+  <div class="screen">
+
+    <!-- WELCOME -->
+    <div id="welcome">
+      <h1>TRUST ME</h1>
+      <div class="subtitle">LATE 90s ARCADE TRIVIA</div>
+      <div class="center" style="margin: 40px 0; font-size: 14px; color: #aaa;">
+        Random teams. Shared fighter bar.<br>Trust your partner or go alone.<br>First to drain the other side wins.
+      </div>
+      <button onclick="showProfile()">ENTER</button>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="profile" class="hidden">
+      <h1 style="font-size:32px;">YOUR NAME</h1>
+      <input id="name" placeholder="ENTER NAME" maxlength="12">
+      <button onclick="startGame()">START VS COMPUTER</button>
+      <div class="status">Full rooms with friends coming soon</div>
+    </div>
+
+    <!-- GAME -->
+    <div id="game" class="hidden">
+      <div class="status" id="player-name"></div>
+      <div class="fighter-bars">
+        <div class="bar-wrap you"><div class="bar-label">YOU</div><div class="bar-fill" id="bar1" style="width:50%"></div></div>
+        <div class="bar-wrap them"><div class="bar-label">CPU</div><div class="bar-fill" id="bar2" style="width:50%"></div></div>
+      </div>
+      <div class="timer" id="timer">15</div>
+      <div class="suggestion">
+        PARTNER SUGGESTS: <strong id="sug"></strong>
+        <div class="conf">"<span id="conf"></span>"</div>
+      </div>
+      <div class="question" id="question"></div>
+      <div class="answers" id="answers"></div>
+    </div>
+
+    <!-- RESULT -->
+    <div id="result" class="hidden center">
+      <h1 style="font-size:28px;" id="result-title">RESULT</h1>
+      <p id="result-text" style="margin:20px 0; font-size:16px;"></p>
+      <button onclick="nextQuestion()">NEXT QUESTION</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const questions = [
+  {q:"Capital of Michigan?", opts:["Detroit","Lansing","Grand Rapids"], c:1},
+  {q:"Red Planet?", opts:["Venus","Mars","Jupiter"], c:1},
+  {q:"Who painted the Mona Lisa?", opts:["Van Gogh","Picasso","Da Vinci"], c:2},
+  {q:"Largest ocean?", opts:["Atlantic","Indian","Pacific"], c:2},
+  {q:"WWII ended in?", opts:["1943","1945","1947"], c:1},
+  {q:"Chemical symbol for gold?", opts:["Go","Gd","Au"], c:2},
+  {q:"Home of the kangaroo?", opts:["New Zealand","Australia","South Africa"], c:1},
+  {q:"Sides on a hexagon?", opts:["5","6","8"], c:1},
+  {q:"Hardest natural substance?", opts:["Gold","Iron","Diamond"], c:2},
+  {q:"Wrote Romeo and Juliet?", opts:["Shakespeare","Dickens","Austen"], c:0},
+  {q:"Capital of Japan?", opts:["Seoul","Beijing","Tokyo"], c:2},
+  {q:"Gas plants absorb?", opts:["Oxygen","Nitrogen","Carbon Dioxide"], c:2},
+  {q:"How many continents?", opts:["5","6","7"], c:2},
+  {q:"Smallest prime number?", opts:["0","1","2"], c:2},
+  {q:"King of the Jungle?", opts:["Tiger","Lion","Elephant"], c:1},
+  {q:"Titanic sank in?", opts:["1910","1912","1914"], c:1},
+  {q:"Main ingredient in guacamole?", opts:["Tomato","Avocado","Onion"], c:1},
+  {q:"Planet closest to the Sun?", opts:["Venus","Mercury","Earth"], c:1},
+  {q:"Bones in adult human body?", opts:["186","206","226"], c:1},
+  {q:"Capital of Canada?", opts:["Toronto","Vancouver","Ottawa"], c:2}
+];
+
+let name = "PLAYER";
+let idx = 0;
+let you = 50;
+let them = 50;
+let timer = null;
+let timeLeft = 15;
+let currentQ = null;
+
+function showProfile() {
+  document.getElementById("welcome").classList.add("hidden");
+  document.getElementById("profile").classList.remove("hidden");
+}
+
+function startGame() {
+  name = document.getElementById("name").value.trim() || "PLAYER";
+  document.getElementById("player-name").textContent = name.toUpperCase();
+  document.getElementById("profile").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  nextQuestion();
+}
+
+function nextQuestion() {
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  currentQ = questions[idx % questions.length];
+  idx++;
+
+  // Fake partner suggestion
+  const suggest = Math.random() > 0.3 ? currentQ.c : (currentQ.c + 1) % 3;
+  const confs = ["TRUST ME", "I'M NOT SURE", "YES THIS"];
+  document.getElementById("sug").textContent = String.fromCharCode(65 + suggest);
+  document.getElementById("conf").textContent = confs[Math.floor(Math.random()*confs.length)];
+  document.getElementById("question").textContent = currentQ.q;
+
+  const ans = document.getElementById("answers");
+  ans.innerHTML = "";
+  currentQ.opts.forEach((opt, i) => {
+    const b = document.createElement("button");
+    b.className = "answer";
+    b.textContent = String.fromCharCode(65+i) + ") " + opt;
+    b.onclick = () => answer(i, suggest);
+    ans.appendChild(b);
+  });
+
+  // Timer
+  timeLeft = 15;
+  document.getElementById("timer").textContent = timeLeft;
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--;
+    document.getElementById("timer").textContent = timeLeft;
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      answer(-1, suggest); // timeout
+    }
+  }, 1000);
+
+  updateBars();
+}
+
+function answer(choice, suggested) {
+  clearInterval(timer);
+  const correct = choice === currentQ.c;
+  const trusted = choice === suggested;
+
+  let msg = "";
+  if (choice === -1) {
+    msg = "TIME UP<br>NO ANSWER";
+    you = Math.max(0, you - 10);
+    them = Math.min(100, them + 10);
+  } else if (trusted && correct) {
+    msg = "TRUSTED + CORRECT<br>BIG PUSH";
+    you = Math.min(100, you + 20);
+    them = Math.max(0, them - 20);
+  } else if (trusted && !correct) {
+    msg = "TRUSTED + WRONG<br>THEY GAIN";
+    you = Math.max(0, you - 12);
+    them = Math.min(100, them + 12);
+  } else if (!trusted && correct) {
+    msg = "DISAGREED + CORRECT<br>SMALL PUSH";
+    you = Math.min(100, you + 10);
+    them = Math.max(0, them - 10);
+  } else {
+    msg = "DIDN'T TRUST + WRONG<br>BAD BEAT";
+    you = Math.max(0, you - 15);
+    them = Math.min(100, them + 15);
+  }
+
+  updateBars();
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  document.getElementById("result-text").innerHTML = msg + "<br><br>Correct: " + String.fromCharCode(65 + currentQ.c);
+}
+
+function updateBars() {
+  document.getElementById("bar1").style.width = you + "%";
+  document.getElementById("bar2").style.width = them + "%";
+}
+</script>
+</body>
+</html>
